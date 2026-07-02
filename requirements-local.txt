@@ -1,10 +1,24 @@
 -r requirements.txt
 
 # Optional dependencies for --mode local.
+# Core pipeline
 yt-dlp>=2024.1.1
 faster-whisper>=1.0.0
+
+# LLM providers (at least one required for highlight ranking)
 openai>=1.0.0
 google-genai>=1.0.0
+
+# Face detection / frame reading (OpenCV for reading only, never encoding)
 opencv-python>=4.8.0
-# torch is only needed if you want CUDA Whisper. CPU works without it.
+mediapipe>=0.10.0
+
+# Numerical (required for camera path smoothing + audio/motion analysis)
+numpy>=1.24.0
+
+# Scene detection (optional — falls back to FFmpeg if not installed)
+scenedetect[opencv]>=0.6.0
+
+# torch is only needed if you want CUDA-accelerated Whisper.
+# CPU inference works without it.
 # torch>=2.0

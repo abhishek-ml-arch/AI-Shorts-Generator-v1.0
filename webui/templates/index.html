@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Shorts Generator</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>AI Shorts Generator</h1>
+            <p class="subtitle">Local offline video clipping powered by AI</p>
+        </header>
+
+        <!-- FORM -->
+        <form id="generate-form" class="card">
+            <div class="form-section">
+                <label>Video Source</label>
+                <div class="input-group">
+                    <input type="file" id="video-file" name="video_file" accept="video/*">
+                </div>
+                <div class="separator">OR</div>
+                <div class="input-group">
+                    <input type="text" id="youtube-url" name="youtube_url"
+                           placeholder="Paste YouTube URL..."
+                           value="{{ settings.last_url }}">
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-section">
+                    <label for="output-dir">Output Folder</label>
+                    <input type="text" id="output-dir" name="output_dir"
+                           value="{{ settings.output_dir }}">
+                </div>
+                <div class="form-section">
+                    <label for="num-clips">Number of Shorts</label>
+                    <input type="number" id="num-clips" name="num_clips"
+                           min="1" max="10" value="{{ settings.num_clips }}">
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-section">
+                    <label for="style">Editing Style</label>
+                    <select id="style" name="style">
+                        <option value="balanced" {{ 'selected' if settings.style == 'balanced' else '' }}>Balanced</option>
+                        <option value="aggressive" {{ 'selected' if settings.style == 'aggressive' else '' }}>Aggressive</option>
+                        <option value="cinematic" {{ 'selected' if settings.style == 'cinematic' else '' }}>Cinematic</option>
+                    </select>
+                </div>
+                <div class="form-section">
+                    <label for="aspect-ratio">Aspect Ratio</label>
+                    <select id="aspect-ratio" name="aspect_ratio">
+                        <option value="9:16" {{ 'selected' if settings.aspect_ratio == '9:16' else '' }}>9:16 (Shorts/Reels)</option>
+                        <option value="1:1" {{ 'selected' if settings.aspect_ratio == '1:1' else '' }}>1:1 (Square)</option>
+                        <option value="16:9" {{ 'selected' if settings.aspect_ratio == '16:9' else '' }}>16:9 (Landscape)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-section">
+                    <label for="whisper-model">Whisper Model</label>
+                    <select id="whisper-model" name="whisper_model">
+                        <option value="tiny" {{ 'selected' if settings.whisper_model == 'tiny' else '' }}>tiny (fastest)</option>
+                        <option value="base" {{ 'selected' if settings.whisper_model == 'base' else '' }}>base</option>
+                        <option value="small" {{ 'selected' if settings.whisper_model == 'small' else '' }}>small</option>
+                        <option value="medium" {{ 'selected' if settings.whisper_model == 'medium' else '' }}>medium</option>
+                        <option value="large-v3" {{ 'selected' if settings.whisper_model == 'large-v3' else '' }}>large-v3 (best)</option>
+                    </select>
+                </div>
+                <div class="form-section">
+                    <label for="device">Compute Device</label>
+                    <select id="device" name="device">
+                        <option value="auto" {{ 'selected' if settings.device == 'auto' else '' }}>Auto</option>
+                        <option value="cpu" {{ 'selected' if settings.device == 'cpu' else '' }}>CPU</option>
+                        <option value="cuda" {{ 'selected' if settings.device == 'cuda' else '' }}>CUDA (GPU)</option>
+                    </select>
+                </div>
+            </div>
+
+            <button type="submit" id="btn-generate" class="btn-primary">Generate Shorts</button>
+        </form>
+
+        <!-- PROGRESS -->
+        <div id="progress-section" class="card" style="display:none;">
+            <div class="progress-header">
+                <span id="progress-step">Starting...</span>
+                <span id="progress-time">0s</span>
+            </div>
+            <div class="progress-bar-container">
+                <div id="progress-bar" class="progress-bar" style="width:0%"></div>
+            </div>
+            <div id="log-container" class="log-container">
+                <pre id="log-output"></pre>
+            </div>
+        </div>
+
+        <!-- ERROR -->
+        <div id="error-section" class="card error-card" style="display:none;">
+            <h3>Error</h3>
+            <p id="error-message"></p>
+            <button onclick="resetUI()" class="btn-secondary">Try Again</button>
+        </div>
+
+        <!-- RESULTS -->
+        <div id="results-section" style="display:none;">
+            <div class="results-header">
+                <h2>Generated Shorts</h2>
+                <button onclick="openFolder()" class="btn-secondary">Open Folder</button>
+            </div>
+            <div id="results-grid" class="results-grid"></div>
+        </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>

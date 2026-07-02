@@ -2,13 +2,22 @@
 
 Reads a local media file and returns the same shape the highlight generator
 expects: {duration, segments[start, end, text]}.
+
+CUDA handling:
+  - Attempts GPU if device=auto/cuda and torch reports CUDA available
+  - If CTranslate2 fails to load CUDA libraries (libcublas, etc.),
+    automatically falls back to CPU with a warning
+  - Never crashes due to CUDA library mismatches
 """
+import logging
 import os
 import re
 from pathlib import Path
 from typing import Dict, Optional
 
 from ..config import LOCAL_OUTPUT_DIR, LOCAL_WHISPER_DEVICE, LOCAL_WHISPER_MODEL
+
+logger = logging.getLogger(__name__)
 
 
 def _transcript_cache_path(media_path: str) -> Path:
@@ -82,17 +91,67 @@ def _load_srt_cache(cache_path: Path) -> Dict:
 
 
 def _resolve_device() -> str:
-    if LOCAL_WHISPER_DEVICE != "auto":
+    """Determine the best available compute device.
+
+    Priority: cuda (if available and working) > cpu.
+    Checks CTranslate2 CUDA support directly (doesn't require torch).
+    Never raises — always returns a usable device string.
+    """
+    if LOCAL_WHISPER_DEVICE == "cpu":
+        return "cpu"
+
+    if LOCAL_WHISPER_DEVICE not in ("auto", "cuda"):
         return LOCAL_WHISPER_DEVICE
+
+    # Check CTranslate2 CUDA support directly (faster-whisper uses CT2)
+    try:
+        import ctranslate2  # type: ignore
+        if ctranslate2.get_cuda_device_count() > 0:
+            return "cuda"
+    except (ImportError, OSError, RuntimeError) as e:
+        logger.info("CTranslate2 CUDA check failed: %s", e)
+
+    # Fallback: check torch if available
     try:
         import torch  # type: ignore
         if torch.cuda.is_available():
-            # Test that CUDA actually works (catches missing cuBLAS/cuDNN libs)
             torch.zeros(1, device="cuda")
             return "cuda"
     except (ImportError, OSError, RuntimeError):
         pass
+
     return "cpu"
+
+
+def _load_whisper_model(model_name: str, device: str, compute_type: str):
+    """Load the WhisperModel with automatic CUDA fallback.
+
+    If loading on CUDA fails (missing libraries, driver mismatch, OOM),
+    logs a warning and retries on CPU. Never raises due to CUDA issues.
+    """
+    from faster_whisper import WhisperModel  # type: ignore
+
+    if device == "cuda":
+        try:
+            model = WhisperModel(model_name, device="cuda", compute_type=compute_type)
+            return model, "cuda"
+        except Exception as e:
+            # Common: "Library libcublas.so.XX is not found"
+            # Common: "CUDA out of memory"
+            # Common: "CUDA driver version insufficient"
+            print(
+                f"[transcribe/local] GPU unavailable: {e}",
+                flush=True,
+            )
+            print(
+                "[transcribe/local] Falling back to CPU transcription.",
+                flush=True,
+            )
+            logger.warning("CUDA model load failed (%s), falling back to CPU", e)
+
+    # CPU fallback (always works)
+    model = WhisperModel(model_name, device="cpu", compute_type="int8")
+    return model, "cpu"
 
 
 def transcribe_local(media_path: str, language: Optional[str] = None) -> Dict:
@@ -104,7 +163,6 @@ def transcribe_local(media_path: str, language: Optional[str] = None) -> Dict:
         if cache_mtime >= source_mtime:
             print(f"[transcribe/local] reusing cached transcript: {cache_path}", flush=True)
             cached = _load_srt_cache(cache_path)
-            # Treat empty cache as invalid (likely from a failed/partial run) — delete and re-transcribe
             if not cached["segments"] or cached["duration"] <= 0.0:
                 print(f"[transcribe/local] cache is empty/invalid, deleting: {cache_path}", flush=True)
                 cache_path.unlink(missing_ok=True)
@@ -130,7 +188,10 @@ def transcribe_local(media_path: str, language: Optional[str] = None) -> Dict:
 
     from ..config import LOCAL_WHISPER_VAD_FILTER, LOCAL_WHISPER_VAD_PARAMETERS
 
-    model = WhisperModel(LOCAL_WHISPER_MODEL, device=device, compute_type=compute_type)
+    # Load model with automatic CUDA fallback
+    model, actual_device = _load_whisper_model(LOCAL_WHISPER_MODEL, device, compute_type)
+    if actual_device != device:
+        print(f"[transcribe/local] using device={actual_device} (fallback)", flush=True)
 
     transcribe_kwargs = {
         "audio": media_path,

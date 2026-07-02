@@ -1,7 +1,11 @@
-"""Local LLM backend — OpenAI or Gemini, selected by LLM_PROVIDER."""
+"""Local LLM backend — OpenAI or Gemini, selected by LLM_PROVIDER.
+
+Supports custom base URLs (e.g., OpenRouter) via OPENAI_BASE_URL env var.
+"""
 from ..config import (
     GEMINI_MODEL,
     LLM_PROVIDER,
+    OPENAI_BASE_URL,
     OPENAI_MODEL,
     require_gemini_key,
     require_openai_key,
@@ -9,7 +13,11 @@ from ..config import (
 
 
 def call_openai_llm(prompt: str) -> str:
-    """OpenAI Chat Completions backend used by --mode local."""
+    """OpenAI-compatible Chat Completions backend used by --mode local.
+
+    Supports OpenRouter, Together, Groq, or any OpenAI-compatible endpoint
+    via OPENAI_BASE_URL.
+    """
     try:
         from openai import OpenAI  # type: ignore
     except ImportError as e:
@@ -18,7 +26,11 @@ def call_openai_llm(prompt: str) -> str:
             "    pip install -r requirements-local.txt"
         ) from e
 
-    client = OpenAI(api_key=require_openai_key())
+    client_kwargs: dict = {"api_key": require_openai_key()}
+    if OPENAI_BASE_URL:
+        client_kwargs["base_url"] = OPENAI_BASE_URL
+
+    client = OpenAI(**client_kwargs)
     response = client.chat.completions.create(
         model=OPENAI_MODEL,
         temperature=0.7,
@@ -42,8 +54,7 @@ def call_gemini_llm(prompt: str) -> str:
         model=GEMINI_MODEL,
         contents=prompt,
         config={
-            "temperature": 0.2,
-            "response_mime_type": "application/json",
+            "temperature": 0.7,
             "max_output_tokens": 8192,
         },
     )

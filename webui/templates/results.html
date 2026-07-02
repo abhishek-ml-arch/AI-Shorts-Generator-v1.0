@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Results — AI Shorts Generator</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>AI Shorts Generator</h1>
+        </header>
+
+        <div class="results-header">
+            <h2>Generated Shorts</h2>
+            <a href="/" class="btn-secondary">New Job</a>
+        </div>
+
+        <div class="results-grid">
+            {% for clip in job.results %}
+            <div class="clip-card">
+                <div class="clip-header">
+                    <span class="clip-title">#{{ loop.index }} — {{ clip.title or 'Untitled' }}</span>
+                    <span class="clip-score">{{ clip.score or '?' }}</span>
+                </div>
+                <div class="clip-meta">
+                    {{ "%.1f"|format(clip.end_time - clip.start_time) }}s &middot;
+                    {{ "%.1f"|format(clip.start_time) }}s → {{ "%.1f"|format(clip.end_time) }}s
+                </div>
+                {% if clip.hook_sentence %}
+                <div class="clip-hook">"{{ clip.hook_sentence }}"</div>
+                {% endif %}
+                {% if clip.narrative_score %}
+                <div class="clip-scores">
+                    <span title="Narrative structure">📖 {{ "%.0f"|format(clip.narrative_score * 100) }}%</span>
+                    <span title="Viewer retention">👁️ {{ "%.0f"|format(clip.retention_score * 100) }}%</span>
+                </div>
+                {% endif %}
+                {% if clip.clip_url %}
+                <video class="clip-video" controls preload="metadata"
+                       src="/api/serve/{{ job_id }}/{{ clip.clip_url.split('/')[-1] }}"></video>
+                <div class="clip-actions">
+                    <a href="/api/serve/{{ job_id }}/{{ clip.clip_url.split('/')[-1] }}" download>Download</a>
+                </div>
+                {% elif clip.error %}
+                <p style="color:var(--error);font-size:12px">Error: {{ clip.error }}</p>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- AI Analysis Panel -->
+        {% if job.content_info %}
+        <details class="ai-analysis-panel">
+            <summary>🧠 AI Analysis</summary>
+            <div class="analysis-grid">
+                <div class="analysis-item">
+                    <strong>Content Type</strong>
+                    <span>{{ job.content_info.content_type or 'unknown' | capitalize }}</span>
+                </div>
+                <div class="analysis-item">
+                    <strong>Energy</strong>
+                    <span>{{ job.content_info.energy or 'moderate' | capitalize }}</span>
+                </div>
+                <div class="analysis-item">
+                    <strong>Density</strong>
+                    <span>{{ job.content_info.density or 'medium' | capitalize }}</span>
+                </div>
+                <div class="analysis-item">
+                    <strong>Speakers</strong>
+                    <span>{{ job.content_info.speakers or 'single' | capitalize }}</span>
+                </div>
+            </div>
+        </details>
+        {% endif %}
+
+        <!-- Metadata Panel -->
+        {% if job.metadata %}
+        <details class="ai-analysis-panel">
+            <summary>📋 Generated Metadata</summary>
+            {% for meta in job.metadata %}
+            <div class="metadata-item">
+                <strong>Clip {{ loop.index }}: {{ meta.title }}</strong>
+                <p class="meta-desc">{{ meta.description[:120] }}</p>
+                <div class="meta-tags">
+                    {% for tag in meta.hashtags %}
+                    <span class="tag">{{ tag }}</span>
+                    {% endfor %}
+                </div>
+                <small>Category: {{ meta.category }}</small>
+            </div>
+            {% endfor %}
+        </details>
+        {% endif %}
+    </div>
+</body>
+</html>

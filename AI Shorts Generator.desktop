@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=AI Shorts Generator
+Comment=Local AI-powered YouTube Shorts generator
+Exec=bash -c 'cd "$(dirname "%k")" && ./run.sh'
+Terminal=true
+Type=Application
+Categories=AudioVideo;Video;
+Icon=video-x-generic
+StartupNotify=true
