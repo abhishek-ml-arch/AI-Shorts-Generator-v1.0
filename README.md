@@ -1,0 +1,1 @@
+# AI-Shorts-Generator-v1.0
